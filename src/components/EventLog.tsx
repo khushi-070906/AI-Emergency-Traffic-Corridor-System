@@ -58,8 +58,10 @@ export default function EventLog({ events }: EventLogProps) {
               <span>Awaiting telemetry data...</span>
             </div>
           ) : (
-            // Since array is prepended in reverse, rendering as-is but setting flex-col-reverse ensures new items come at the bottom.
-            [...events].reverse().map((event) => (
+            // `events` is newest-first (new items are prepended). Mapped as-is
+            // with a flex-col-reverse container, the newest item lands at the
+            // bottom - matching the auto-scroll-to-bottom effect above.
+            events.map((event) => (
               <motion.div
                 key={event.id}
                 initial={{ opacity: 0, x: 20 }}

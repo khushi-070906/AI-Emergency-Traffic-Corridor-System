@@ -1,10 +1,19 @@
 import { Users, Car, AlertTriangle, Crosshair, Radar } from 'lucide-react';
+import type { VehicleType } from './MapSimulation';
 
 interface DetectionFeedProps {
   isSimulating: boolean;
+  vehicleType: VehicleType;
 }
 
-export default function DetectionFeed({ isSimulating }: DetectionFeedProps) {
+const DETECTION_LABELS: Record<VehicleType, string> = {
+  'Type-1 Ambulance': 'AMBULANCE',
+  'Fire Engine': 'FIRE TRUCK',
+  'Police Pursuit': 'POLICE UNIT',
+};
+
+export default function DetectionFeed({ isSimulating, vehicleType }: DetectionFeedProps) {
+  const detectionLabel = DETECTION_LABELS[vehicleType];
   return (
     <div className="flex-1 flex flex-col p-6 bg-[#0a0f1e] text-white">
       <div className="flex items-center gap-3 mb-6">
@@ -36,10 +45,10 @@ export default function DetectionFeed({ isSimulating }: DetectionFeedProps) {
           {/* Render Bounding Boxes */}
           <div className="absolute inset-0 z-20 pointer-events-none">
             {isSimulating ? (
-              // Ambulance Box
+              // Emergency vehicle box - reflects the selected vehicle class
               <div className="absolute top-[30%] left-[40%] w-[20%] h-[40%] border-2 border-brand-green bg-brand-green/10 flex flex-col justify-between p-1">
                 <div className="bg-brand-green text-black text-[10px] font-bold px-1 self-start font-mono uppercase">
-                  AMBULANCE 0.97
+                  {detectionLabel} 0.97
                 </div>
                 <div className="text-brand-green text-[10px] font-mono self-end bg-black/50 px-1">42km/h</div>
               </div>

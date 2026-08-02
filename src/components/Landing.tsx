@@ -2,8 +2,23 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Play, ShieldAlert, Activity, CheckCircle } from 'lucide-react';
 
 interface LandingProps {
-  onLaunch: () => void;
+  onLaunch: (autoDemo?: boolean) => void;
 }
+
+// Random duration/delay per dot is generated once, at module load, rather
+// than during a component's render - calling Math.random() directly in JSX
+// (or even inside useMemo, since its factory still runs during render) is
+// an impure render, which breaks React Compiler / concurrent rendering
+// guarantees and would reshuffle the animation on every unrelated re-render.
+const makeDotSet = (positionKey: 'top' | 'left') =>
+  Array.from({ length: 20 }, (_, i) => ({
+    [positionKey]: `${(i + 1) * 5}%`,
+    duration: 5 + Math.random() * 10,
+    delay: Math.random() * 5,
+  }));
+
+const HORIZONTAL_DOTS = makeDotSet('top');
+const VERTICAL_DOTS = makeDotSet('left');
 
 export default function Landing({ onLaunch }: LandingProps) {
   return (
@@ -14,31 +29,31 @@ export default function Landing({ onLaunch }: LandingProps) {
         <div className="absolute inset-0 bg-gradient-to-l from-brand-navy via-transparent to-brand-navy z-10" />
         
         {/* Moving dots simulating traffic */}
-        {Array.from({ length: 20 }).map((_, i) => (
+        {HORIZONTAL_DOTS.map((dot, i) => (
           <motion.div
             key={`dot-h-${i}`}
             className="absolute h-1 w-1 bg-white/30 rounded-full"
-            initial={{ left: '-10%', top: `${(i + 1) * 5}%` }}
+            initial={{ left: '-10%', top: dot.top }}
             animate={{ left: '110%' }}
             transition={{
               repeat: Infinity,
-              duration: 5 + Math.random() * 10,
+              duration: dot.duration,
               ease: "linear",
-              delay: Math.random() * 5
+              delay: dot.delay
             }}
           />
         ))}
-        {Array.from({ length: 20 }).map((_, i) => (
+        {VERTICAL_DOTS.map((dot, i) => (
           <motion.div
             key={`dot-v-${i}`}
             className="absolute h-1 w-1 bg-white/30 rounded-full"
-            initial={{ top: '-10%', left: `${(i + 1) * 5}%` }}
+            initial={{ top: '-10%', left: dot.left }}
             animate={{ top: '110%' }}
             transition={{
               repeat: Infinity,
-              duration: 5 + Math.random() * 10,
+              duration: dot.duration,
               ease: "linear",
-              delay: Math.random() * 5
+              delay: dot.delay
             }}
           />
         ))}
@@ -92,7 +107,7 @@ export default function Landing({ onLaunch }: LandingProps) {
           transition={{ duration: 0.8, delay: 0.4 }}
         >
           <button 
-            onClick={onLaunch}
+            onClick={() => onLaunch()}
             className="group relative px-8 py-4 bg-brand-green text-brand-navy font-bold text-lg rounded-sm hover:bg-brand-green/90 transition-all flex items-center justify-center gap-3 overflow-hidden shadow-[0_0_30px_rgba(0,255,136,0.3)] hover:shadow-[0_0_50px_rgba(0,255,136,0.5)]"
           >
             <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
@@ -100,7 +115,10 @@ export default function Landing({ onLaunch }: LandingProps) {
             <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </button>
           
-          <button className="px-8 py-4 bg-transparent border border-white/20 hover:border-white/50 text-white font-bold text-lg rounded-sm transition-all flex items-center justify-center gap-3">
+          <button
+            onClick={() => onLaunch(true)}
+            className="px-8 py-4 bg-transparent border border-white/20 hover:border-white/50 text-white font-bold text-lg rounded-sm transition-all flex items-center justify-center gap-3"
+          >
             <Play className="w-5 h-5" />
             Watch Demo
           </button>

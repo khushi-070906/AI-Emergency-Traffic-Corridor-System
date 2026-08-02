@@ -1,12 +1,30 @@
 import { Play, Square, Settings2, Route } from 'lucide-react';
+import type { VehicleType, TrafficDensity } from './MapSimulation';
 
 interface ControlsProps {
   onStart: () => void;
   onReset: () => void;
   isSimulating: boolean;
+  isComplete: boolean;
+  vehicleType: VehicleType;
+  onVehicleTypeChange: (value: VehicleType) => void;
+  trafficDensity: TrafficDensity;
+  onTrafficDensityChange: (value: TrafficDensity) => void;
 }
 
-export default function Controls({ onStart, onReset, isSimulating }: ControlsProps) {
+const VEHICLE_TYPES: VehicleType[] = ['Type-1 Ambulance', 'Fire Engine', 'Police Pursuit'];
+const TRAFFIC_DENSITIES: TrafficDensity[] = ['High (Rush Hour)', 'Medium', 'Low (Night)'];
+
+export default function Controls({
+  onStart,
+  onReset,
+  isSimulating,
+  isComplete,
+  vehicleType,
+  onVehicleTypeChange,
+  trafficDensity,
+  onTrafficDensityChange,
+}: ControlsProps) {
   return (
     <div className="h-full flex flex-col pt-2 text-white">
       <div className="flex items-center justify-between mb-4 px-2">
@@ -44,19 +62,25 @@ export default function Controls({ onStart, onReset, isSimulating }: ControlsPro
           <div className="flex flex-col gap-4">
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-400">Vehicle Class:</span>
-              <select className="bg-brand-navy border border-white/20 rounded p-1.5 focus:outline-none focus:border-brand-green text-white">
-                <option>Type-1 Ambulance</option>
-                <option>Fire Engine</option>
-                <option>Police Pursuit</option>
+              <select
+                value={vehicleType}
+                onChange={(e) => onVehicleTypeChange(e.target.value as VehicleType)}
+                disabled={isSimulating}
+                className="bg-brand-navy border border-white/20 rounded p-1.5 focus:outline-none focus:border-brand-green text-white disabled:opacity-50"
+              >
+                {VEHICLE_TYPES.map(type => <option key={type}>{type}</option>)}
               </select>
             </div>
             
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-400">Civilian Traffic:</span>
-              <select className="bg-brand-navy border border-white/20 rounded p-1.5 focus:outline-none focus:border-brand-green text-white">
-                <option>High (Rush Hour)</option>
-                <option>Medium</option>
-                <option>Low (Night)</option>
+              <select
+                value={trafficDensity}
+                onChange={(e) => onTrafficDensityChange(e.target.value as TrafficDensity)}
+                disabled={isSimulating}
+                className="bg-brand-navy border border-white/20 rounded p-1.5 focus:outline-none focus:border-brand-green text-white disabled:opacity-50"
+              >
+                {TRAFFIC_DENSITIES.map(density => <option key={density}>{density}</option>)}
               </select>
             </div>
           </div>
@@ -76,7 +100,7 @@ export default function Controls({ onStart, onReset, isSimulating }: ControlsPro
                 className="flex-1 bg-brand-red text-white font-bold py-3 rounded hover:bg-brand-red/90 transition-all flex items-center justify-center gap-2 glow-border-red shadow-[0_0_20px_rgba(255,59,59,0.2)]"
               >
                 <Square className="w-5 h-5 fill-current" />
-                RESET SIMULATION
+                {isComplete ? 'START NEW SIMULATION' : 'RESET SIMULATION'}
               </button>
             )}
           </div>

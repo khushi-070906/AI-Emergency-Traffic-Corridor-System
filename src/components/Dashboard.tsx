@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, ShieldAlert, LayoutDashboard, LineChart, Network, Video } from 'lucide-react';
-import MapSimulation from './MapSimulation';
+import MapSimulation, { type VehicleType, type TrafficDensity } from './MapSimulation';
 import Sidebar from './Sidebar';
 import EventLog from './EventLog';
 import Controls from './Controls';
@@ -9,45 +9,94 @@ import Analytics from './Analytics';
 import Architecture from './Architecture';
 
 type Tab = 'dashboard' | 'analytics' | 'architecture' | 'cameras';
+type EventEntry = { id: number; text: string; time: string; type: 'info' | 'alert' | 'success' };
 
-export default function Dashboard() {
+interface DashboardProps {
+  autoStart?: boolean;
+}
+
+export default function Dashboard({ autoStart = false }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [isSimulating, setIsSimulating] = useState(false);
+  const [isComplete, setIsComplete] = useState(false);
   const [simulationTime, setSimulationTime] = useState(0);
-  const [events, setEvents] = useState<{ id: number; text: string; time: string; type: 'info' | 'alert' | 'success' }[]>([]);
+  const [events, setEvents] = useState<EventEntry[]>([]);
+  const [vehicleType, setVehicleType] = useState<VehicleType>('Type-1 Ambulance');
+  const [trafficDensity, setTrafficDensity] = useState<TrafficDensity>('High (Rush Hour)');
+  // Bumped on every reset/start so <MapSimulation key={simKey} /> remounts
+  // and re-initializes its own route progress, instead of MapSimulation
+  // having to reset itself by calling setState synchronously in an effect.
+  const [simKey, setSimKey] = useState(0);
 
-  // Simulation time loop
+  // Tracks in-flight setTimeout ids from startSimulation() so a rapid
+  // reset -> start doesn't leave a stale timeout from the previous run
+  // still queued up to fire (previously this fired duplicate/incorrect
+  // events after a quick restart).
+  const pendingTimeouts = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearPendingTimeouts = () => {
+    pendingTimeouts.current.forEach(clearTimeout);
+    pendingTimeouts.current = [];
+  };
+
+  useEffect(() => clearPendingTimeouts, []);
+
+  // Simulation time loop - stops counting once the corridor is complete,
+  // instead of running forever after the vehicle has already arrived.
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
-    if (isSimulating) {
+    if (isSimulating && !isComplete) {
       interval = setInterval(() => {
         setSimulationTime(prev => prev + 1);
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isSimulating]);
+  }, [isSimulating, isComplete]);
 
-  const addEvent = (text: string, type: 'info' | 'alert' | 'success') => {
+  const addEvent = useCallback((text: string, type: 'info' | 'alert' | 'success') => {
     setEvents(prev => [{
-      id: Date.now(),
+      id: Date.now() + Math.random(),
       text,
       type,
       time: new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
     }, ...prev].slice(0, 50));
-  };
+  }, []);
 
-  const startSimulation = () => {
+  const startSimulation = useCallback((vehicle: VehicleType) => {
+    clearPendingTimeouts();
+    setSimKey(k => k + 1);
+    setIsComplete(false);
+    setSimulationTime(0);
     setIsSimulating(true);
-    addEvent("🚨 Emergency vehicle detected at AIIMS", "alert");
-    setTimeout(() => addEvent("📡 Route calculated: AIIMS → Safdarjung Hospital", "info"), 1000);
-    setTimeout(() => addEvent("🔔 Driver alert sent to 14 nearby vehicles", "info"), 2000);
-  };
 
-  const resetSimulation = () => {
+    const vehicleLabel = vehicle === 'Type-1 Ambulance' ? 'Emergency vehicle' : vehicle;
+    addEvent(`🚨 ${vehicleLabel} detected at AIIMS`, "alert");
+    pendingTimeouts.current.push(
+      setTimeout(() => addEvent("📡 Route calculated: AIIMS → Safdarjung Hospital", "info"), 1000),
+      setTimeout(() => addEvent("🔔 Driver alert sent to 14 nearby vehicles", "info"), 2000)
+    );
+  }, [addEvent]);
+
+  const resetSimulation = useCallback(() => {
+    clearPendingTimeouts();
     setIsSimulating(false);
+    setIsComplete(false);
     setSimulationTime(0);
     setEvents([]);
-  };
+  }, []);
+
+  const handleComplete = useCallback(() => {
+    setIsComplete(true);
+  }, []);
+
+  // Auto-launch the simulation when arriving via the "Watch Demo" button
+  useEffect(() => {
+    if (autoStart) startSimulation(vehicleType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
+
+  const statusLabel = isComplete ? 'CORRIDOR CLEARED' : isSimulating ? 'EMERGENCY ACTIVE' : 'SYSTEM READY';
+  const statusDotClass = isComplete ? 'bg-blue-400' : isSimulating ? 'bg-brand-red' : 'bg-brand-green';
 
   return (
     <div className="flex flex-col h-screen w-full bg-brand-navy">
@@ -63,9 +112,9 @@ export default function Dashboard() {
         
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className={`w-3 h-3 rounded-full ${isSimulating ? 'bg-brand-red animate-pulse' : 'bg-brand-green animate-pulse'}`} />
+            <div className={`w-3 h-3 rounded-full ${statusDotClass} animate-pulse`} />
             <span className="font-mono text-sm text-gray-300">
-              {isSimulating ? 'EMERGENCY ACTIVE' : 'SYSTEM READY'}
+              {statusLabel}
             </span>
           </div>
           <div className="font-mono text-sm border font-bold border-white/20 px-3 py-1 rounded bg-black/30">
@@ -119,7 +168,8 @@ export default function Dashboard() {
               {/* Left Panel - Live Stats */}
               <div className="w-80 border-r border-white/10 flex flex-col bg-brand-navy/30">
                 <Sidebar 
-                  isSimulating={isSimulating} 
+                  isSimulating={isSimulating}
+                  isComplete={isComplete}
                   simulationTime={simulationTime} 
                 />
               </div>
@@ -129,16 +179,25 @@ export default function Dashboard() {
                 <div className="flex-1 relative p-4">
                   <div className="absolute inset-4 border border-white/10 rounded-xl overflow-hidden bg-black/40">
                     <MapSimulation 
-                      isSimulating={isSimulating} 
-                      addEvent={addEvent} 
+                      key={simKey}
+                      isSimulating={isSimulating}
+                      vehicleType={vehicleType}
+                      trafficDensity={trafficDensity}
+                      addEvent={addEvent}
+                      onComplete={handleComplete}
                     />
                   </div>
                 </div>
                 <div className="h-64 border-t border-white/10 bg-brand-navy/60 p-4">
                   <Controls 
-                    onStart={startSimulation} 
+                    onStart={() => startSimulation(vehicleType)}
                     onReset={resetSimulation} 
-                    isSimulating={isSimulating} 
+                    isSimulating={isSimulating}
+                    isComplete={isComplete}
+                    vehicleType={vehicleType}
+                    onVehicleTypeChange={setVehicleType}
+                    trafficDensity={trafficDensity}
+                    onTrafficDensityChange={setTrafficDensity}
                   />
                 </div>
               </div>
@@ -152,7 +211,7 @@ export default function Dashboard() {
 
           {activeTab === 'cameras' && (
             <div className="w-full flex">
-                <DetectionFeed isSimulating={isSimulating} />
+                <DetectionFeed isSimulating={isSimulating} vehicleType={vehicleType} />
             </div>
           )}
 
